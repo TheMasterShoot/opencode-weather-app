@@ -1,0 +1,51 @@
+name: Create Release and Build Binary
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      packages: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Get version from package.json
+        id: get_version
+        run: |
+          $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          echo "version=$ver" >> $GITHUB_OUTPUT
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.get_version.outputs.version }}
+          name: "Release v${{ steps.get_version.outputs.version }}"
+          body: "Release for version ${{ steps.get_version.outputs.version }}"
+          generate_release_note: true
+          fail_if_empty: false
+
+      - name: Build binary
+        run: bun run build
+
+      - name: Upload binary as release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.get_version.outputs.version }}
+          name: "weather v${{ steps.get_version.outputs.version }}"
+          file: weather
+          overwrite: true
